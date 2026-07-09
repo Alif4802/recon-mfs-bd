@@ -1,0 +1,54 @@
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import { useAppStore } from './stores';
+import { useReconciliationWorker } from './hooks/useReconciliationWorker';
+import AppShell from './layout/AppShell';
+import EmptyStateNotice from './layout/EmptyStateNotice';
+import IngestionPanel from './components/ingestion/IngestionPanel';
+import FinancialSummaryHighlightCard from './components/summary/FinancialSummaryHighlightCard';
+import ReconciliationWorkspace from './layout/ReconciliationWorkspace';
+
+// Code-split the Analytics tab (and its Recharts dependency) out of the
+// initial bundle — the ingestion screen's first paint shouldn't wait on a
+// charting library the merchant hasn't reached yet. See §10 of the
+// architecture blueprint.
+const AnalyticsPanel = lazy(() => import('./components/analytics/AnalyticsPanel'));
+
+export default function App() {
+  const orderCount = useAppStore((s) => s.transactions.orders.length);
+  const payoutCount = useAppStore((s) => s.transactions.payouts.length);
+  const rowCount = useAppStore((s) => s.reconciliation.rows.length);
+  const { runReconciliation } = useReconciliationWorker();
+
+  // Auto-reconcile whenever the underlying datasets change — this is the
+  // "real-time cross-matching" behavior from the product spec. Guarded so it
+  // doesn't fire before either side has any data at all.
+  const lastRunKey = useRef('');
+  useEffect(() => {
+    const key = `${orderCount}:${payoutCount}`;
+    if (orderCount === 0 || payoutCount === 0 || key === lastRunKey.current) return;
+    lastRunKey.current = key;
+    runReconciliation();
+  }, [orderCount, payoutCount, runReconciliation]);
+
+  const hasReconciledData = rowCount > 0;
+
+  return (
+    <AppShell>
+      <div className="flex flex-col gap-5">
+        <IngestionPanel />
+        <FinancialSummaryHighlightCard />
+
+        {hasReconciledData ? (
+          <>
+            <ReconciliationWorkspace />
+            <Suspense fallback={<p className="text-sm text-ink-faint">Loading analytics…</p>}>
+              <AnalyticsPanel />
+            </Suspense>
+          </>
+        ) : (
+          <EmptyStateNotice />
+        )}
+      </div>
+    </AppShell>
+  );
+}

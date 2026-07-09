@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply font-body text-ink;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+
+  /* Tabular figures everywhere money appears — this is not optional in a reconciliation tool */
+  .figure {
+    @apply font-mono tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-taka-light text-taka-dark;
+  }
+
+  /* Visible keyboard focus, always — accountants tab through this UI all day */
+  :focus-visible {
+    outline: 2px solid theme('colors.taka.DEFAULT');
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* The signature element: an anomaly flag rendered as a rubber-stamp mark on paper,
+     not a generic rounded pill. Slight rotation + inset ring mimics real ink-stamp texture. */
+  .stamp {
+    @apply inline-flex items-center gap-1 rounded-ledger px-2 py-0.5
+      font-mono text-[11px] font-medium uppercase tracking-stamp
+      shadow-stamp -rotate-1 select-none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
