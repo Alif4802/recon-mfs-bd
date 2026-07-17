@@ -29,6 +29,8 @@ export function parseInternalOrderLog(rawRows) {
         customerPhoneLast4: row['Customer Phone']?.slice?.(-4),
         claimedProvider: row['Payment Method']?.toLowerCase?.().includes('nagad')
           ? 'nagad'
+          : row['Payment Method']?.toLowerCase?.().includes('rocket')
+          ? 'rocket'
           : row['Payment Method']?.toLowerCase?.().includes('bkash')
           ? 'bkash'
           : undefined,

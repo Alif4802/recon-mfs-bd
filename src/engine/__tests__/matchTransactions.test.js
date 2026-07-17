@@ -110,4 +110,58 @@ describe('matchTransactions', () => {
     });
     expect(flagFor(rows, 'AB1')).toBe('MALFORMED_TXNID');
   });
+
+  // --- FEE_DRIFT reachability (the fix) ----------------------------------
+
+  it('flags FEE_DRIFT when the provider charges a higher rate than configured (৳1,000 order, 2.05% vs 1.85%)', () => {
+    // bKash configured at 1.85%, but provider actually charges 2.05%
+    // At 1.85%: expected net = 100000 - 1850 = 98150
+    // At 2.05%: actual net   = 100000 - 2050 = 97950
+    // delta = 200 poisha — exceeds the 100 poisha tolerance, but is fully
+    // explained by a fee rate shift, so should be FEE_DRIFT, not AMOUNT_MISMATCH.
+    const rows = matchTransactions({
+      orders: [order({ txnId: 'BKS0000010' })],
+      payouts: [payout({ txnId: 'BKS0000010', amountPoisha: 97950 })],
+      settings: SETTINGS,
+    });
+    expect(flagFor(rows, 'BKS0000010')).toBe('FEE_DRIFT');
+  });
+
+  it('flags FEE_DRIFT on a smaller ৳500 order with 0.5pp drift', () => {
+    // 50000 poisha gross, configured bKash 1.85%, actual 2.35%
+    // Expected: 50000 - 925 = 49075
+    // Actual:   50000 - 1175 = 48825
+    // delta = 250 poisha — exceeds tolerance, explained by fee drift.
+    const rows = matchTransactions({
+      orders: [order({ txnId: 'BKS0000011', amountPoisha: 50000 })],
+      payouts: [payout({ txnId: 'BKS0000011', amountPoisha: 48825 })],
+      settings: SETTINGS,
+    });
+    expect(flagFor(rows, 'BKS0000011')).toBe('FEE_DRIFT');
+  });
+
+  it('keeps AMOUNT_MISMATCH when the delta is NOT explainable by fee drift alone', () => {
+    // Gross 100000, configured bKash 1.85%, payout 110000 — an overpayment
+    // cannot be a fee (fees only reduce the amount), so this stays AMOUNT_MISMATCH.
+    const rows = matchTransactions({
+      orders: [order({ txnId: 'BKS0000012' })],
+      payouts: [payout({ txnId: 'BKS0000012', amountPoisha: 110000 })],
+      settings: SETTINGS,
+    });
+    expect(flagFor(rows, 'BKS0000012')).toBe('AMOUNT_MISMATCH');
+  });
+
+  it('applies Rocket fee rate correctly when configured', () => {
+    const settingsWithRocket = {
+      ...SETTINGS,
+      feeRatesByProvider: { ...SETTINGS.feeRatesByProvider, rocket: 0.018 },
+    };
+    // Gross 100000, Rocket at 1.8% → expected net 98200
+    const rows = matchTransactions({
+      orders: [order({ txnId: 'RKT000000A' })],
+      payouts: [payout({ txnId: 'RKT000000A', source: 'rocket', amountPoisha: 98200 })],
+      settings: settingsWithRocket,
+    });
+    expect(flagFor(rows, 'RKT000000A')).toBe('MATCHED');
+  });
 });

@@ -8,17 +8,20 @@ import { decodeStatementBuffer } from '../../parsers/encodingSniffer';
 import { detectProvider } from '../../parsers/detectProvider';
 import { parseBkashStatement } from '../../parsers/adapters/bkashAdapter';
 import { parseNagadStatement } from '../../parsers/adapters/nagadAdapter';
+import { parseRocketStatement } from '../../parsers/adapters/rocketAdapter';
 import { parseInternalOrderLog } from '../../parsers/adapters/internalLogAdapter';
 
 const PARSERS = {
   bkash: parseBkashStatement,
   nagad: parseNagadStatement,
+  rocket: parseRocketStatement,
   internal: parseInternalOrderLog,
 };
 
 const LABELS = {
   bkash: 'bKash statement',
   nagad: 'Nagad statement',
+  rocket: 'Rocket statement',
   internal: 'Internal order log',
 };
 

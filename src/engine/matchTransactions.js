@@ -42,7 +42,9 @@ export function matchTransactions({ orders, payouts, settings }) {
     // --- No matching payout found -----------------------------------
     if (!matches || matches.length === 0) {
       const shapeIsKnownValid =
-        isValidTxnIdShape(order.txnId, 'bkash') || isValidTxnIdShape(order.txnId, 'nagad');
+        isValidTxnIdShape(order.txnId, 'bkash') ||
+        isValidTxnIdShape(order.txnId, 'nagad') ||
+        isValidTxnIdShape(order.txnId, 'rocket');
 
       const claimedProvider = order.meta?.claimedProvider;
       const { expectedNetPoisha, appliedFeeRate } = computeExpectedNet(
@@ -83,6 +85,19 @@ export function matchTransactions({ orders, payouts, settings }) {
       : classifyAmountDelta(expectedNetPoisha, payout.amountPoisha, settings.amountTolerancePoisha);
 
     if (flag === 'MATCHED' && hasFeeDrift(appliedFeeRate, actualImpliedRate)) {
+      flag = 'FEE_DRIFT';
+    } else if (
+      (flag === 'AMOUNT_MISMATCH' || flag === 'PARTIAL_SETTLEMENT') &&
+      hasFeeDrift(appliedFeeRate, actualImpliedRate) &&
+      // Only reclassify when the implied rate is within a plausible MFS fee
+      // band (0–10%). A ৳100,000 order with a ৳90,000 payout implies a 10%
+      // "fee" — that's not fee drift, that's a genuinely wrong amount. But a
+      // ৳100,000 order with a ৳97,950 payout implies ~2.05% — well within the
+      // plausible fee range, and far more likely to be a rate-tier change than
+      // a coincidental wrong amount.
+      actualImpliedRate > 0 &&
+      actualImpliedRate < 0.10
+    ) {
       flag = 'FEE_DRIFT';
     }
 

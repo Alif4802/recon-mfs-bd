@@ -2,7 +2,7 @@
   "name": "recon-mfs-bd",
   "private": true,
   "version": "0.1.0",
-  "description": "Unified MFS Merchant Reconciliation Dashboard — client-side bKash/Nagad payout reconciliation for Bangladeshi SME & F-Commerce merchants.",
+  "description": "Unified MFS Merchant Reconciliation Dashboard — client-side bKash/Nagad/Rocket payout reconciliation for Bangladeshi SME & F-Commerce merchants.",
   "type": "module",
   "scripts": {
     "dev": "vite",

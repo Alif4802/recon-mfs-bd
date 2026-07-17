@@ -11,7 +11,7 @@
 /**
  * @typedef {Object} Transaction
  * @property {string} txnId - Uppercase-normalized reference ID.
- * @property {'bkash'|'nagad'|'internal'} source
+ * @property {'bkash'|'nagad'|'rocket'|'internal'} source
  * @property {string} timestamp - ISO-8601.
  * @property {number} amountPoisha - Integer, never float.
  * @property {number} rawRowRef - Index back into the original ingested file.

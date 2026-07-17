@@ -16,7 +16,7 @@ export default function AppShell({ children }) {
             <h1 className="font-display text-lg font-semibold text-ink sm:text-xl">
               Reconciliation Ledger
             </h1>
-            <p className="text-xs text-ink-soft">bKash & Nagad payout reconciliation, on your device only</p>
+            <p className="text-xs text-ink-soft">bKash, Nagad & Rocket payout reconciliation, on your device only</p>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-taka-dark">

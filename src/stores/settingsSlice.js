@@ -11,6 +11,7 @@ export const createSettingsSlice = (set, get) => ({
     feeRatesByProvider: {
       bkash: 0.0185, // upper end of the 1.5%–1.85% band the merchant quoted
       nagad: 0.015,
+      rocket: 0.018,
     },
     amountTolerancePoisha: 100, // ±1.00 BDT rounding tolerance before flagging
     staleUnsettledDays: 3,

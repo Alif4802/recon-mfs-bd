@@ -11,7 +11,7 @@ import { normalizeToIso } from '../utils/dateNormalize';
  *
  * @param {Object} params
  * @param {string} params.rawTxnId
- * @param {'bkash'|'nagad'|'internal'} params.source
+ * @param {'bkash'|'nagad'|'rocket'|'internal'} params.source
  * @param {string|number} params.rawTimestamp
  * @param {string|number} params.rawAmount
  * @param {number} params.rowIndex

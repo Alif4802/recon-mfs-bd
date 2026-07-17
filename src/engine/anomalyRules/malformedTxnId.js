@@ -14,6 +14,7 @@
 const PATTERNS = {
   bkash: /^[A-Z0-9]{10}$/,
   nagad: /^[A-Z0-9]{8,12}$/, // TODO: verify against real Nagad merchant statement samples
+  rocket: /^[A-Z0-9]{10,12}$/, // TODO: verify against real Rocket merchant statement samples
 };
 
 /**

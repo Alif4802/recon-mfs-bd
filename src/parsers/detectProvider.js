@@ -1,10 +1,12 @@
 import { bkashHeaderSignature } from './adapters/bkashAdapter';
 import { nagadHeaderSignature } from './adapters/nagadAdapter';
+import { rocketHeaderSignature } from './adapters/rocketAdapter';
 import { internalLogHeaderSignature } from './adapters/internalLogAdapter';
 
 const CANDIDATES = [
   { provider: 'bkash', signature: bkashHeaderSignature },
   { provider: 'nagad', signature: nagadHeaderSignature },
+  { provider: 'rocket', signature: rocketHeaderSignature },
   { provider: 'internal', signature: internalLogHeaderSignature },
 ];
 

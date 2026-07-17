@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useAppStore } from '../stores';
 import { useShallow } from 'zustand/react/shallow';
 import { useResponsiveView } from '../hooks/useResponsiveView';
+import { exportRowsToCsv } from '../utils/exportCsv';
 import MatrixToolbar from '../components/matrix/MatrixToolbar';
 import MatrixGrid from './responsive/MatrixGrid';
 import CardList from './responsive/CardList';
@@ -34,10 +35,7 @@ export default function ReconciliationWorkspace() {
   }, [rows, activeFlagFilters, searchQuery]);
 
   function handleExport() {
-    // CSV serialization is intentionally kept out of this component — wire
-    // this up to a small `utils/exportCsv.js` helper (Blob + <a download>,
-    // no library needed) when you get to that feature.
-    console.info('Export requested for', filteredRows.length, 'rows');
+    exportRowsToCsv(filteredRows);
   }
 
   if (status === 'computing') {
