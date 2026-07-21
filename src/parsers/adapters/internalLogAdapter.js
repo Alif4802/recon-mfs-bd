@@ -1,14 +1,12 @@
 import { normalizeTransaction } from '../normalizeTransaction';
+import { parseOrderLog, normalizeHeader } from '../orderLogParser';
 
 /**
  * internalLogAdapter.js
  * -------------------------------------------------------------------------
  * Maps the merchant's own order log (their Excel/Sheet export) to the shared
- * Transaction shape. Unlike the MFS adapters, this schema is authored by the
- * merchant themselves, so it's the most likely to vary shop-to-shop — expect
- * to adjust these column names, or better, expose a lightweight column-
- * mapping step in the Ingestion Panel UI so the merchant can point-and-map
- * their own headers instead of editing code.
+ * Transaction shape. Utilizes orderLogParser.js for strict header mapping and
+ * normalization.
  */
 export const internalLogHeaderSignature = ['order id', 'expected amount'];
 
@@ -18,24 +16,32 @@ export const internalLogHeaderSignature = ['order id', 'expected amount'];
  * @returns {import('../../engine/types').Transaction[]}
  */
 export function parseInternalOrderLog(rawRows, mapping = {}) {
-  return rawRows.map((row, index) =>
+  const normalizedRows = parseOrderLog(rawRows);
+
+  const mappedTrxId = normalizeHeader(mapping.trxId);
+  const mappedTimestamp = normalizeHeader(mapping.timestamp);
+  const mappedAmount = normalizeHeader(mapping.amount);
+  const mappedSenderMobile = normalizeHeader(mapping.senderMobile);
+
+  return normalizedRows.map((row, index) =>
     normalizeTransaction({
-      rawTxnId: row[mapping.trxId] ?? row['Buyer TxnID'] ?? row['TxnID'] ?? row['Transaction ID'],
+      rawTxnId: row[mappedTrxId] ?? row.trxId,
       source: 'internal',
-      rawTimestamp: row[mapping.timestamp] ?? row['Order Date'] ?? row['Date'],
-      rawAmount: row[mapping.amount] ?? row['Expected Amount'] ?? row['Amount'],
+      rawTimestamp: row[mappedTimestamp] ?? row.orderdate ?? row.date ?? '',
+      rawAmount: row[mappedAmount] ?? row.expectedamount ?? row.amount ?? '0',
       rowIndex: index,
       meta: {
-        orderRef: row['Order ID'],
-        customerPhoneLast4: (row[mapping.senderMobile] ?? row['Customer Phone'])?.slice?.(-4),
-        claimedProvider: row['Payment Method']?.toLowerCase?.().includes('nagad')
+        orderRef: row.orderId,
+        customerPhoneLast4: (row[mappedSenderMobile] ?? row.customerphone)?.slice?.(-4),
+        claimedProvider: row.paymentmethod?.toLowerCase?.().includes('nagad')
           ? 'nagad'
-          : row['Payment Method']?.toLowerCase?.().includes('rocket')
+          : row.paymentmethod?.toLowerCase?.().includes('rocket')
           ? 'rocket'
-          : row['Payment Method']?.toLowerCase?.().includes('bkash')
+          : row.paymentmethod?.toLowerCase?.().includes('bkash')
           ? 'bkash'
           : undefined,
       },
     })
   );
 }
+
