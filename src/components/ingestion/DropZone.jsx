@@ -10,6 +10,7 @@ import { parseBkashStatement } from '../../parsers/adapters/bkashAdapter';
 import { parseNagadStatement } from '../../parsers/adapters/nagadAdapter';
 import { parseRocketStatement } from '../../parsers/adapters/rocketAdapter';
 import { parseInternalOrderLog } from '../../parsers/adapters/internalLogAdapter';
+import ColumnMapper from './ColumnMapper';
 
 const PARSERS = {
   bkash: parseBkashStatement,
@@ -24,6 +25,44 @@ const LABELS = {
   rocket: 'Rocket statement',
   internal: 'Internal order log',
 };
+
+/** Checks if a file requires manual column mapping by inspecting header row */
+function isMappingRequired(headerRow, provider) {
+  const normalized = headerRow.map((h) => h.trim().toLowerCase());
+  
+  const rules = {
+    trxId: {
+      bkash: ['transaction id', 'trxid', 'trx id'],
+      nagad: ['transaction reference', 'txnid', 'reference no'],
+      rocket: ['transaction id', 'txnid', 'reference'],
+      internal: ['buyer txnid', 'txnid', 'transaction id'],
+    },
+    amount: {
+      bkash: ['amount', 'credit'],
+      nagad: ['amount'],
+      rocket: ['amount', 'credit'],
+      internal: ['expected amount', 'amount'],
+    },
+    timestamp: {
+      bkash: ['date', 'date/time', 'transaction date'],
+      nagad: ['date', 'date/time', 'transaction date'],
+      rocket: ['date', 'date/time', 'transaction date'],
+      internal: ['order date', 'date'],
+    },
+  };
+
+  const hasTrx = rules.trxId[provider].some((t) =>
+    normalized.some((h) => h === t || h.includes(t))
+  );
+  const hasAmt = rules.amount[provider].some((t) =>
+    normalized.some((h) => h === t || h.includes(t))
+  );
+  const hasTime = rules.timestamp[provider].some((t) =>
+    normalized.some((h) => h === t || h.includes(t))
+  );
+
+  return !hasTrx || !hasAmt || !hasTime;
+}
 
 /** Reads a File as an array-of-objects using the right parser for its extension. */
 async function readRows(file) {
@@ -50,16 +89,35 @@ async function readRows(file) {
  * against the expected provider -> adapter -> normalized Transaction[] ->
  * pushed into `transactionSlice`.
  *
- * @param {{ provider: 'bkash'|'nagad'|'internal' }} props
+ * @param {{ provider: 'bkash'|'nagad'|'rocket'|'internal' }} props
  */
 export default function DropZone({ provider }) {
   const [isDragging, setIsDragging] = useState(false);
   const [lastResult, setLastResult] = useState(null); // { status: 'ok'|'error', message, rowCount }
+  const [pendingFile, setPendingFile] = useState(null); // { file, fileId, hash, headers, rawRows }
 
-  const { isDuplicateFile, registerFileHash, beginFileParse, completeFileParse, failFileParse, pushWarning } =
+  const { isDuplicateFile, registerFileHash, beginFileParse, completeFileParse, failFileParse, pushWarning, setColumnMapping } =
     useAppStore((s) => s.ingestionActions);
+  const columnMapping = useAppStore((s) => s.ingestion.columnMappings[provider]);
   const { setOrders, appendPayouts } = useAppStore((s) => s.transactionActions);
   const existingOrders = useAppStore((s) => s.transactions.orders);
+
+  const processRowsWithMapping = useCallback(
+    (rawRows, mapping, fileId, hash) => {
+      const parsedRows = PARSERS[provider](rawRows, mapping);
+
+      if (provider === 'internal') {
+        setOrders([...existingOrders, ...parsedRows]);
+      } else {
+        appendPayouts(provider, parsedRows);
+      }
+
+      registerFileHash(hash);
+      completeFileParse(fileId, { rowCount: parsedRows.length });
+      setLastResult({ status: 'ok', rowCount: parsedRows.length });
+    },
+    [provider, existingOrders, setOrders, appendPayouts, registerFileHash, completeFileParse]
+  );
 
   const handleFiles = useCallback(
     async (fileList) => {
@@ -89,24 +147,59 @@ export default function DropZone({ provider }) {
           });
         }
 
-        const parsedRows = PARSERS[provider](rawRows);
-
-        if (provider === 'internal') {
-          setOrders([...existingOrders, ...parsedRows]);
-        } else {
-          appendPayouts(provider, parsedRows);
+        // Interrupt ingestion if manual mapping is required and hasn't been set yet
+        const hasStoredMapping = !!columnMapping;
+        if (!hasStoredMapping && isMappingRequired(headerRow, provider)) {
+          setPendingFile({ file, fileId, hash, headers: headerRow, rawRows });
+          return;
         }
 
-        registerFileHash(hash);
-        completeFileParse(fileId, { rowCount: parsedRows.length });
-        setLastResult({ status: 'ok', rowCount: parsedRows.length });
+        // Proceed directly if columns are auto-detected or mapping is already stored
+        processRowsWithMapping(rawRows, columnMapping, fileId, hash);
       } catch (err) {
         failFileParse(fileId, err.message);
         setLastResult({ status: 'error', message: err.message });
       }
     },
-    [provider, existingOrders, isDuplicateFile, registerFileHash, beginFileParse, completeFileParse, failFileParse, pushWarning, setOrders, appendPayouts]
+    [provider, isDuplicateFile, beginFileParse, failFileParse, pushWarning, columnMapping, processRowsWithMapping]
   );
+
+  const handleConfirmMapping = useCallback(
+    (mapping) => {
+      if (!pendingFile) return;
+      const { fileId, hash, rawRows } = pendingFile;
+
+      setColumnMapping(provider, mapping);
+      try {
+        processRowsWithMapping(rawRows, mapping, fileId, hash);
+      } catch (err) {
+        failFileParse(fileId, err.message);
+        setLastResult({ status: 'error', message: err.message });
+      } finally {
+        setPendingFile(null);
+      }
+    },
+    [pendingFile, provider, setColumnMapping, processRowsWithMapping, failFileParse]
+  );
+
+  const handleCancelMapping = useCallback(() => {
+    if (pendingFile) {
+      failFileParse(pendingFile.fileId, 'Mapping cancelled by user.');
+    }
+    setPendingFile(null);
+  }, [pendingFile, failFileParse]);
+
+  if (pendingFile) {
+    return (
+      <ColumnMapper
+        headers={pendingFile.headers}
+        provider={provider}
+        fileName={pendingFile.file.name}
+        onConfirm={handleConfirmMapping}
+        onCancel={handleCancelMapping}
+      />
+    );
+  }
 
   return (
     <div

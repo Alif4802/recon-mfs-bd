@@ -15,19 +15,21 @@ export const bkashHeaderSignature = ['transaction id', 'amount', 'type'];
 
 /**
  * @param {Record<string, string>[]} rawRows - parsed with header row as keys
+ * @param {Record<string, string>} [mapping={}] - custom column mappings
  * @returns {import('../../engine/types').Transaction[]}
  */
-export function parseBkashStatement(rawRows) {
+export function parseBkashStatement(rawRows, mapping = {}) {
   return rawRows.map((row, index) =>
     normalizeTransaction({
-      rawTxnId: row['Transaction ID'] ?? row['TrxID'] ?? row['Trx ID'],
+      rawTxnId: row[mapping.trxId] ?? row['Transaction ID'] ?? row['TrxID'] ?? row['Trx ID'],
       source: 'bkash',
-      rawTimestamp: row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
-      rawAmount: row['Amount'] ?? row['Credit'],
+      rawTimestamp: row[mapping.timestamp] ?? row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
+      rawAmount: row[mapping.amount] ?? row['Amount'] ?? row['Credit'],
       rowIndex: index,
       meta: {
         feeChargedPoisha: row['Fee'] !== undefined ? toPoisha(row['Fee']) : undefined,
         reference: row['Reference'],
+        senderMobile: mapping.senderMobile ? row[mapping.senderMobile] : undefined,
       },
     })
   );

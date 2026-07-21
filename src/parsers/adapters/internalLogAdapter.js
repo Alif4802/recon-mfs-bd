@@ -14,19 +14,20 @@ export const internalLogHeaderSignature = ['order id', 'expected amount'];
 
 /**
  * @param {Record<string, string>[]} rawRows
+ * @param {Record<string, string>} [mapping={}] - custom column mappings
  * @returns {import('../../engine/types').Transaction[]}
  */
-export function parseInternalOrderLog(rawRows) {
+export function parseInternalOrderLog(rawRows, mapping = {}) {
   return rawRows.map((row, index) =>
     normalizeTransaction({
-      rawTxnId: row['Buyer TxnID'] ?? row['TxnID'] ?? row['Transaction ID'],
+      rawTxnId: row[mapping.trxId] ?? row['Buyer TxnID'] ?? row['TxnID'] ?? row['Transaction ID'],
       source: 'internal',
-      rawTimestamp: row['Order Date'] ?? row['Date'],
-      rawAmount: row['Expected Amount'] ?? row['Amount'],
+      rawTimestamp: row[mapping.timestamp] ?? row['Order Date'] ?? row['Date'],
+      rawAmount: row[mapping.amount] ?? row['Expected Amount'] ?? row['Amount'],
       rowIndex: index,
       meta: {
         orderRef: row['Order ID'],
-        customerPhoneLast4: row['Customer Phone']?.slice?.(-4),
+        customerPhoneLast4: (row[mapping.senderMobile] ?? row['Customer Phone'])?.slice?.(-4),
         claimedProvider: row['Payment Method']?.toLowerCase?.().includes('nagad')
           ? 'nagad'
           : row['Payment Method']?.toLowerCase?.().includes('rocket')

@@ -34,8 +34,8 @@ export default function ReconciliationWorkspace() {
     });
   }, [rows, activeFlagFilters, searchQuery]);
 
-  function handleExport() {
-    exportRowsToCsv(filteredRows);
+  function handleExport(option) {
+    exportRowsToCsv(filteredRows, option);
   }
 
   if (status === 'computing') {

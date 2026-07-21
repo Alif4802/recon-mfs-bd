@@ -20,9 +20,22 @@ export const createIngestionSlice = (set, get) => ({
     // SHA-256 hashes of every file successfully ingested this session, so a
     // re-dropped statement can be caught before it double-counts every row.
     fileHashes: [],
+    // Custom column mappings: provider -> { schemaKey: rawHeaderName }
+    columnMappings: {},
   },
 
   ingestionActions: {
+    setColumnMapping: (provider, mapping) =>
+      set((state) => ({
+        ingestion: {
+          ...state.ingestion,
+          columnMappings: {
+            ...state.ingestion.columnMappings,
+            [provider]: mapping,
+          },
+        },
+      })),
+
     beginFileParse: (fileMeta) =>
       set((state) => ({
         ingestion: {
@@ -83,7 +96,7 @@ export const createIngestionSlice = (set, get) => ({
 
     resetIngestion: () =>
       set(() => ({
-        ingestion: { files: [], warnings: [], isParsing: false, fileHashes: [] },
+        ingestion: { files: [], warnings: [], isParsing: false, fileHashes: [], columnMappings: {} },
       })),
   },
 });

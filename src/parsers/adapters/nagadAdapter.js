@@ -14,18 +14,20 @@ export const nagadHeaderSignature = ['transaction reference', 'amount', 'type'];
 
 /**
  * @param {Record<string, string>[]} rawRows - parsed with header row as keys
+ * @param {Record<string, string>} [mapping={}] - custom column mappings
  * @returns {import('../../engine/types').Transaction[]}
  */
-export function parseNagadStatement(rawRows) {
+export function parseNagadStatement(rawRows, mapping = {}) {
   return rawRows.map((row, index) =>
     normalizeTransaction({
-      rawTxnId: row['Transaction Reference'] ?? row['TxnID'] ?? row['Reference No'],
+      rawTxnId: row[mapping.trxId] ?? row['Transaction Reference'] ?? row['TxnID'] ?? row['Reference No'],
       source: 'nagad',
-      rawTimestamp: row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
-      rawAmount: row['Amount'],
+      rawTimestamp: row[mapping.timestamp] ?? row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
+      rawAmount: row[mapping.amount] ?? row['Amount'],
       rowIndex: index,
       meta: {
         feeChargedPoisha: row['Charge'] !== undefined ? toPoisha(row['Charge']) : undefined,
+        senderMobile: mapping.senderMobile ? row[mapping.senderMobile] : undefined,
       },
     })
   );

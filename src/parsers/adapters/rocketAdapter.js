@@ -14,18 +14,20 @@ export const rocketHeaderSignature = ['transaction id', 'amount', 'transaction t
 
 /**
  * @param {Record<string, string>[]} rawRows - parsed with header row as keys
+ * @param {Record<string, string>} [mapping={}] - custom column mappings
  * @returns {import('../../engine/types').Transaction[]}
  */
-export function parseRocketStatement(rawRows) {
+export function parseRocketStatement(rawRows, mapping = {}) {
   return rawRows.map((row, index) =>
     normalizeTransaction({
-      rawTxnId: row['Transaction ID'] ?? row['TxnID'] ?? row['Reference'],
+      rawTxnId: row[mapping.trxId] ?? row['Transaction ID'] ?? row['TxnID'] ?? row['Reference'],
       source: 'rocket',
-      rawTimestamp: row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
-      rawAmount: row['Amount'] ?? row['Credit'],
+      rawTimestamp: row[mapping.timestamp] ?? row['Date'] ?? row['Date/Time'] ?? row['Transaction Date'],
+      rawAmount: row[mapping.amount] ?? row['Amount'] ?? row['Credit'],
       rowIndex: index,
       meta: {
         feeChargedPoisha: row['Charge'] !== undefined ? toPoisha(row['Charge']) : undefined,
+        senderMobile: mapping.senderMobile ? row[mapping.senderMobile] : undefined,
       },
     })
   );
