@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Settings, X, ShieldAlert, CheckCircle2, Shield, Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../../stores';
 
@@ -19,6 +19,18 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
   const [wizardError, setWizardError] = useState<string>('');
   const [showConfirmDisable, setShowConfirmDisable] = useState<boolean>(false);
   const [showPin, setShowPin] = useState<boolean>(false);
+
+  // Close modal on Escape key press
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -64,21 +76,33 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
   };
 
   return (
-    <div className="fixed inset-0 bg-ink bg-opacity-40 backdrop-blur-sm z-40 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-ledger border border-paper-line bg-paper-raised shadow-xl overflow-hidden flex flex-col text-left">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 bg-ink bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-opacity"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-ledger border border-paper-line bg-paper-raised shadow-xl overflow-hidden flex flex-col text-left max-h-[85vh]"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-paper-line px-5 py-4 bg-paper">
+        <div className="flex items-center justify-between border-b border-paper-line px-5 py-4 bg-paper shrink-0">
           <div className="flex items-center gap-2 text-ink">
-            <Settings className="h-5 w-5 opacity-80" />
+            <Settings className="h-5 w-5 text-taka" />
             <h2 className="font-display text-md font-semibold">Ledger & Engine Settings</h2>
           </div>
-          <button onClick={onClose} className="rounded-full p-1 hover:bg-paper-line text-ink-faint hover:text-ink">
-            <X className="h-5 w-5" />
+          <button
+            onClick={onClose}
+            aria-label="Close settings"
+            title="Close Settings (Esc)"
+            className="flex items-center gap-1 rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1 text-xs font-semibold text-ink-soft hover:bg-paper-line hover:text-ink transition-colors focus:outline-none"
+          >
+            <X className="h-4 w-4" />
+            <span>Close</span>
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 flex flex-col gap-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 flex flex-col gap-5 overflow-y-auto">
           {/* Section 1: Fee rates */}
           <div className="flex flex-col gap-3">
             <h3 className="text-xs font-bold uppercase tracking-stamp text-ink-faint">MFS Fee Rates</h3>
@@ -92,7 +116,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
                   min="0"
                   max="10"
                   value={((settings.feeRatesByProvider.bkash || 0) * 100).toFixed(2)}
-                  onChange={(e) => setFeeRate('bkash', parseFloat(e.target.value) / 100 || 0)}
+                  onChange={(e) => setFeeRate('bkash', Math.max(0, parseFloat(e.target.value) || 0) / 100)}
                   className="rounded-ledger border border-paper-line bg-paper px-2 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
                 />
               </div>
@@ -105,7 +129,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
                   min="0"
                   max="10"
                   value={((settings.feeRatesByProvider.nagad || 0) * 100).toFixed(2)}
-                  onChange={(e) => setFeeRate('nagad', parseFloat(e.target.value) / 100 || 0)}
+                  onChange={(e) => setFeeRate('nagad', Math.max(0, parseFloat(e.target.value) || 0) / 100)}
                   className="rounded-ledger border border-paper-line bg-paper px-2 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
                 />
               </div>
@@ -118,7 +142,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
                   min="0"
                   max="10"
                   value={((settings.feeRatesByProvider.rocket || 0) * 100).toFixed(2)}
-                  onChange={(e) => setFeeRate('rocket', parseFloat(e.target.value) / 100 || 0)}
+                  onChange={(e) => setFeeRate('rocket', Math.max(0, parseFloat(e.target.value) || 0) / 100)}
                   className="rounded-ledger border border-paper-line bg-paper px-2 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
                 />
               </div>
@@ -138,7 +162,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
                 min="0"
                 max="1000"
                 value={settings.amountTolerancePoisha}
-                onChange={(e) => setAmountTolerancePoisha(parseInt(e.target.value) || 0)}
+                onChange={(e) => setAmountTolerancePoisha(Math.max(0, parseInt(e.target.value) || 0))}
                 className="rounded-ledger border border-paper-line bg-paper px-2 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
               />
               <span className="text-[10px] text-ink-faint">Legitimate rounding cushion (100 poisha = ৳1.00)</span>
@@ -153,7 +177,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
                 min="1"
                 max="30"
                 value={settings.staleUnsettledDays}
-                onChange={(e) => setStaleUnsettledDays(parseInt(e.target.value) || 3)}
+                onChange={(e) => setStaleUnsettledDays(Math.max(1, parseInt(e.target.value) || 3))}
                 className="rounded-ledger border border-paper-line bg-paper px-2 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
               />
               <span className="text-[10px] text-ink-faint">Days before unsettled order escalates to Stale</span>
@@ -288,10 +312,11 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps): 
         </div>
 
         {/* Footer */}
-        <div className="border-t border-paper-line px-5 py-4 bg-paper flex justify-end">
+        <div className="border-t border-paper-line px-5 py-3.5 bg-paper flex items-center justify-between shrink-0">
+          <span className="text-[11px] text-ink-faint hidden sm:inline">Press Esc or click outside to close</span>
           <button
             onClick={onClose}
-            className="rounded-ledger bg-ink text-paper px-4 py-1.5 text-xs font-semibold hover:bg-opacity-90 transition-colors"
+            className="w-full sm:w-auto rounded-ledger bg-taka text-paper px-5 py-1.5 text-xs font-semibold hover:bg-taka-dark transition-colors focus:outline-none shadow-sm"
           >
             Close Settings
           </button>

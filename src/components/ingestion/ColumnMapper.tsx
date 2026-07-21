@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowRight, X } from 'lucide-react';
 
 interface ColumnMapperProps {
   headers: string[];
@@ -69,6 +69,17 @@ export default function ColumnMapper({
     setSenderMobile(getFuzzyMatch(uniqueHeaders, 'senderMobile'));
   }, [headers]);
 
+  // Cancel on Escape key press
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel]);
+
   // Validation
   const hasDuplicates = (() => {
     const selections = [trxId, amount, timestamp].filter(Boolean);
@@ -90,8 +101,18 @@ export default function ColumnMapper({
   };
 
   return (
-    <div className="rounded-ledger border-2 border-paper-line bg-paper p-5 shadow-sm text-left">
-      <div className="mb-4">
+    <div className="relative rounded-ledger border-2 border-paper-line bg-paper p-5 shadow-sm text-left">
+      <button
+        type="button"
+        onClick={onCancel}
+        aria-label="Cancel mapping"
+        title="Cancel Mapping (Esc)"
+        className="absolute right-4 top-4 p-1 text-ink-faint hover:text-ink rounded-ledger hover:bg-paper-line transition-colors"
+      >
+        <X className="h-4 w-4" />
+      </button>
+
+      <div className="mb-4 pr-6">
         <h3 className="text-md font-semibold text-ink">
           Map Columns for {PROVIDER_LABELS[provider] || provider}
         </h3>

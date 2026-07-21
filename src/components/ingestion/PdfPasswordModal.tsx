@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShieldAlert, KeyRound, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { KeyRound, Eye, EyeOff, AlertCircle, X } from 'lucide-react';
 
 interface PdfPasswordModalProps {
   isOpen: boolean;
@@ -31,6 +31,18 @@ export default function PdfPasswordModal({
     }
   }, [isOpen]);
 
+  // Close on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onCancel]);
+
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent): void => {
@@ -40,15 +52,30 @@ export default function PdfPasswordModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-ink bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-ledger border border-paper-line bg-paper-raised p-6 shadow-xl text-left">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="rounded-full bg-stamp-amber-light p-2.5 text-stamp-amber">
+    <div
+      onClick={onCancel}
+      className="fixed inset-0 bg-ink bg-opacity-40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-ledger border border-paper-line bg-paper-raised p-6 shadow-xl text-left relative"
+      >
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Cancel"
+          className="absolute right-4 top-4 p-1 text-ink-faint hover:text-ink rounded-ledger hover:bg-paper-line transition-colors"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="flex items-center gap-3 mb-4 pr-6">
+          <div className="rounded-full bg-stamp-amber-light p-2.5 text-stamp-amber shrink-0">
             <KeyRound className="h-5 w-5" />
           </div>
           <div>
             <h3 className="text-md font-semibold text-ink">Password Required</h3>
-            <p className="text-xs text-ink-faint truncate max-w-[240px]" title={fileName}>
+            <p className="text-xs text-ink-faint truncate max-w-[220px]" title={fileName}>
               File: {fileName}
             </p>
           </div>
