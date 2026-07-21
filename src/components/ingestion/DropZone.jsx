@@ -127,7 +127,7 @@ export default function DropZone({ provider }) {
       beginFileParse({ id: fileId, name: file.name, provider, sizeBytes: file.size });
 
       try {
-        const rawRows = await parseFile(file);
+        const rawRows = await parseFile(file, undefined, provider);
         if (rawRows.length === 0) throw new Error('No rows found in file.');
 
         const headerRow = Object.keys(rawRows[0]);
@@ -167,7 +167,7 @@ export default function DropZone({ provider }) {
       const { file, fileId, hash } = pendingPdfFile;
 
       try {
-        const rawRows = await parseFile(file, password);
+        const rawRows = await parseFile(file, password, provider);
         password = ''; // Clear from local reference memory
 
         if (rawRows.length === 0) throw new Error('No rows found in file.');
