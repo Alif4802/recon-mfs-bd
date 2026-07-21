@@ -6,11 +6,10 @@ import EmptyStateNotice from './layout/EmptyStateNotice';
 import IngestionPanel from './components/ingestion/IngestionPanel';
 import FinancialSummaryHighlightCard from './components/summary/FinancialSummaryHighlightCard';
 import ReconciliationWorkspace from './layout/ReconciliationWorkspace';
+import PinGate from './components/common/PinGate';
+import PwaInstallPrompt from './components/common/PwaInstallPrompt';
 
-// Code-split the Analytics tab (and its Recharts dependency) out of the
-// initial bundle — the ingestion screen's first paint shouldn't wait on a
-// charting library the merchant hasn't reached yet. See §10 of the
-// architecture blueprint.
+// Code-split the Analytics tab
 const AnalyticsPanel = lazy(() => import('./components/analytics/AnalyticsPanel'));
 
 export default function App() {
@@ -34,21 +33,24 @@ export default function App() {
 
   return (
     <AppShell>
-      <div className="flex flex-col gap-5">
-        <IngestionPanel />
-        <FinancialSummaryHighlightCard />
+      <PinGate>
+        <div className="flex flex-col gap-5">
+          <IngestionPanel />
+          <FinancialSummaryHighlightCard />
 
-        {hasReconciledData ? (
-          <>
-            <ReconciliationWorkspace />
-            <Suspense fallback={<p className="text-sm text-ink-faint">Loading analytics…</p>}>
-              <AnalyticsPanel />
-            </Suspense>
-          </>
-        ) : (
-          <EmptyStateNotice />
-        )}
-      </div>
+          {hasReconciledData ? (
+            <>
+              <ReconciliationWorkspace />
+              <Suspense fallback={<p className="text-sm text-ink-faint">Loading analytics…</p>}>
+                <AnalyticsPanel />
+              </Suspense>
+            </>
+          ) : (
+            <EmptyStateNotice />
+          )}
+        </div>
+      </PinGate>
+      <PwaInstallPrompt />
     </AppShell>
   );
 }

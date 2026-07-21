@@ -15,6 +15,8 @@ export const createSettingsSlice = (set, get) => ({
     },
     amountTolerancePoisha: 100, // ±1.00 BDT rounding tolerance before flagging
     staleUnsettledDays: 3,
+    encryptedPersistenceEnabled: typeof window !== 'undefined' ? !!window.localStorage.getItem('mfs_recon_envelope') : false,
+    isLocked: typeof window !== 'undefined' ? !!window.localStorage.getItem('mfs_recon_envelope') : false,
   },
 
   settingsActions: {
