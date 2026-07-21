@@ -1,16 +1,15 @@
 import { useCallback, useState } from 'react';
-import Papa from 'papaparse';
-import * as XLSX from 'xlsx';
 import { UploadCloud, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAppStore } from '../../stores';
 import { hashFile } from '../../utils/fileHash';
-import { decodeStatementBuffer } from '../../parsers/encodingSniffer';
 import { detectProvider } from '../../parsers/detectProvider';
 import { parseBkashStatement } from '../../parsers/adapters/bkashAdapter';
 import { parseNagadStatement } from '../../parsers/adapters/nagadAdapter';
 import { parseRocketStatement } from '../../parsers/adapters/rocketAdapter';
 import { parseInternalOrderLog } from '../../parsers/adapters/internalLogAdapter';
+import { parseFile } from '../../parsers';
 import ColumnMapper from './ColumnMapper';
+import PdfPasswordModal from './PdfPasswordModal';
 
 const PARSERS = {
   bkash: parseBkashStatement,
@@ -29,6 +28,14 @@ const LABELS = {
 /** Checks if a file requires manual column mapping by inspecting header row */
 function isMappingRequired(headerRow, provider) {
   const normalized = headerRow.map((h) => h.trim().toLowerCase());
+  
+  if (provider === 'bkash') {
+    const hasDateTime = normalized.includes('date & time');
+    const hasDetails = normalized.includes('transaction details');
+    if (hasDateTime && hasDetails) {
+      return false;
+    }
+  }
   
   const rules = {
     trxId: {
@@ -64,28 +71,11 @@ function isMappingRequired(headerRow, provider) {
   return !hasTrx || !hasAmt || !hasTime;
 }
 
-/** Reads a File as an array-of-objects using the right parser for its extension. */
-async function readRows(file) {
-  const isExcel = /\.xlsx?$/i.test(file.name);
-
-  if (isExcel) {
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    return XLSX.utils.sheet_to_json(sheet, { defval: '' });
-  }
-
-  const buffer = await file.arrayBuffer();
-  const text = decodeStatementBuffer(buffer);
-  const { data } = Papa.parse(text, { header: true, skipEmptyLines: true });
-  return data;
-}
-
 /**
  * DropZone
  * -------------------------------------------------------------------------
  * One lane of the Ingestion Panel, fixed to a single expected provider.
- * Flow: hash-check (dedup) -> parse (CSV or XLSX) -> header-sniff validate
+ * Flow: hash-check (dedup) -> parse (CSV or XLSX or PDF) -> header-sniff validate
  * against the expected provider -> adapter -> normalized Transaction[] ->
  * pushed into `transactionSlice`.
  *
@@ -95,6 +85,8 @@ export default function DropZone({ provider }) {
   const [isDragging, setIsDragging] = useState(false);
   const [lastResult, setLastResult] = useState(null); // { status: 'ok'|'error', message, rowCount }
   const [pendingFile, setPendingFile] = useState(null); // { file, fileId, hash, headers, rawRows }
+  const [pendingPdfFile, setPendingPdfFile] = useState(null); // { file, fileId, hash }
+  const [pdfPasswordError, setPdfPasswordError] = useState(null); // { needsPassword, isInvalidPassword }
 
   const { isDuplicateFile, registerFileHash, beginFileParse, completeFileParse, failFileParse, pushWarning, setColumnMapping } =
     useAppStore((s) => s.ingestionActions);
@@ -135,7 +127,7 @@ export default function DropZone({ provider }) {
       beginFileParse({ id: fileId, name: file.name, provider, sizeBytes: file.size });
 
       try {
-        const rawRows = await readRows(file);
+        const rawRows = await parseFile(file);
         if (rawRows.length === 0) throw new Error('No rows found in file.');
 
         const headerRow = Object.keys(rawRows[0]);
@@ -157,12 +149,64 @@ export default function DropZone({ provider }) {
         // Proceed directly if columns are auto-detected or mapping is already stored
         processRowsWithMapping(rawRows, columnMapping, fileId, hash);
       } catch (err) {
+        if (err.needsPassword) {
+          setPendingPdfFile({ file, fileId, hash });
+          setPdfPasswordError({ needsPassword: true, isInvalidPassword: err.isInvalidPassword });
+          return;
+        }
         failFileParse(fileId, err.message);
         setLastResult({ status: 'error', message: err.message });
       }
     },
     [provider, isDuplicateFile, beginFileParse, failFileParse, pushWarning, columnMapping, processRowsWithMapping]
   );
+
+  const handlePasswordSubmit = useCallback(
+    async (password) => {
+      if (!pendingPdfFile) return;
+      const { file, fileId, hash } = pendingPdfFile;
+
+      try {
+        const rawRows = await parseFile(file, password);
+        password = ''; // Clear from local reference memory
+
+        if (rawRows.length === 0) throw new Error('No rows found in file.');
+
+        const headerRow = Object.keys(rawRows[0] || {});
+        const hasStoredMapping = !!columnMapping;
+
+        if (!hasStoredMapping && isMappingRequired(headerRow, provider)) {
+          setPendingFile({ file, fileId, hash, headers: headerRow, rawRows });
+          setPendingPdfFile(null);
+          setPdfPasswordError(null);
+          return;
+        }
+
+        processRowsWithMapping(rawRows, columnMapping, fileId, hash);
+        setPendingPdfFile(null);
+        setPdfPasswordError(null);
+      } catch (err) {
+        password = ''; // Clear key memory
+        if (err.needsPassword) {
+          setPdfPasswordError({ needsPassword: true, isInvalidPassword: true });
+        } else {
+          failFileParse(fileId, err.message);
+          setLastResult({ status: 'error', message: err.message });
+          setPendingPdfFile(null);
+          setPdfPasswordError(null);
+        }
+      }
+    },
+    [pendingPdfFile, provider, columnMapping, processRowsWithMapping, failFileParse]
+  );
+
+  const handlePasswordCancel = useCallback(() => {
+    if (pendingPdfFile) {
+      failFileParse(pendingPdfFile.fileId, 'PDF unlock cancelled by user.');
+    }
+    setPendingPdfFile(null);
+    setPdfPasswordError(null);
+  }, [pendingPdfFile, failFileParse]);
 
   const handleConfirmMapping = useCallback(
     (mapping) => {
@@ -219,13 +263,13 @@ export default function DropZone({ provider }) {
       <label className="flex cursor-pointer flex-col items-center gap-1.5">
         <input
           type="file"
-          accept=".csv,.xlsx,.xls"
+          accept=".csv,.xlsx,.xls,.pdf"
           className="hidden"
           onChange={(e) => handleFiles(e.target.files)}
         />
         <UploadCloud className="h-6 w-6 text-ink-faint" />
         <span className="text-sm font-medium text-ink">{LABELS[provider]}</span>
-        <span className="text-xs text-ink-faint">Drop CSV/XLSX or click to browse</span>
+        <span className="text-xs text-ink-faint">Drop CSV/XLSX/PDF or click to browse</span>
       </label>
 
       {lastResult?.status === 'ok' && (
@@ -240,6 +284,15 @@ export default function DropZone({ provider }) {
           {lastResult.message}
         </div>
       )}
+
+      {/* PDF Password Protection Challenge Modal Overlay */}
+      <PdfPasswordModal
+        isOpen={!!pendingPdfFile}
+        isInvalidPassword={!!pdfPasswordError?.isInvalidPassword}
+        fileName={pendingPdfFile?.file?.name || ''}
+        onSubmit={handlePasswordSubmit}
+        onCancel={handlePasswordCancel}
+      />
     </div>
   );
 }

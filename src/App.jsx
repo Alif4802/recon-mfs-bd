@@ -8,6 +8,7 @@ import FinancialSummaryHighlightCard from './components/summary/FinancialSummary
 import ReconciliationWorkspace from './layout/ReconciliationWorkspace';
 import PinGate from './components/common/PinGate';
 import PwaInstallPrompt from './components/common/PwaInstallPrompt';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 // Code-split the Analytics tab
 const AnalyticsPanel = lazy(() => import('./components/analytics/AnalyticsPanel'));
@@ -29,28 +30,30 @@ export default function App() {
     runReconciliation();
   }, [orderCount, payoutCount, runReconciliation]);
 
-  const hasReconciledData = rowCount > 0;
+  const hasLoadedData = orderCount > 0 || payoutCount > 0;
 
   return (
-    <AppShell>
-      <PinGate>
-        <div className="flex flex-col gap-5">
-          <IngestionPanel />
-          <FinancialSummaryHighlightCard />
+    <ErrorBoundary>
+      <AppShell>
+        <PinGate>
+          <div className="flex flex-col gap-5">
+            <IngestionPanel />
+            <FinancialSummaryHighlightCard />
 
-          {hasReconciledData ? (
-            <>
-              <ReconciliationWorkspace />
-              <Suspense fallback={<p className="text-sm text-ink-faint">Loading analytics…</p>}>
-                <AnalyticsPanel />
-              </Suspense>
-            </>
-          ) : (
-            <EmptyStateNotice />
-          )}
-        </div>
-      </PinGate>
-      <PwaInstallPrompt />
-    </AppShell>
+            {hasLoadedData ? (
+              <>
+                <ReconciliationWorkspace />
+                <Suspense fallback={<p className="text-sm text-ink-faint">Loading analytics…</p>}>
+                  <AnalyticsPanel />
+                </Suspense>
+              </>
+            ) : (
+              <EmptyStateNotice />
+            )}
+          </div>
+        </PinGate>
+        <PwaInstallPrompt />
+      </AppShell>
+    </ErrorBoundary>
   );
 }

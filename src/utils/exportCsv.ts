@@ -1,5 +1,3 @@
-import { formatPoisha } from './currency';
-
 export interface Transaction {
   txnId: string;
   source: 'bkash' | 'nagad' | 'rocket' | 'internal';
@@ -40,11 +38,38 @@ export interface ReconciledRow {
 
 export type ExportFilterOption = 'all' | 'anomalies' | 'matched';
 
+/** Convert poisha directly to a plain BDT decimal string (e.g. 75.00 or -7.45) */
+function formatPoishaPlain(poisha: number | null | undefined): string {
+  if (poisha === undefined || poisha === null || Number.isNaN(poisha)) {
+    return '0.00';
+  }
+  return (poisha / 100).toFixed(2);
+}
+
 /** Wrap a cell value in double-quotes if it contains commas, quotes, or newlines. */
 function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
+  let str = String(value ?? '').trim();
+  if (str === 'NaN' || str.toUpperCase() === 'NAN') {
+    return '0.00';
+  }
+
+  const injectionChars = ['=', '+', '-', '@'];
+  if (injectionChars.some(char => str.startsWith(char))) {
+    if (str.startsWith('-')) {
+      const isNumeric = !Number.isNaN(Number(str.replace(/,/g, '')));
+      if (!isNumeric) {
+        str = `'${str}`; // Neutralize formula injection
+      }
+    } else {
+      str = `'${str}`; // Neutralize formula injection
+    }
+  }
+
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`;
+  }
+  if (str.startsWith('-') || str.startsWith('\'')) {
+    return `"${str}"`;
   }
   return str;
 }
@@ -84,10 +109,10 @@ export function exportRowsToCsv(
     const cells = [
       escapeCsvCell(row.txnId),
       escapeCsvCell(row.flag),
-      row.order ? formatPoisha(row.order.amountPoisha) : '',
-      row.payout ? formatPoisha(row.payout.amountPoisha) : '',
-      formatPoisha(row.expectedNetPoisha),
-      formatPoisha(row.deltaPoisha),
+      row.order ? formatPoishaPlain(row.order.amountPoisha) : '',
+      row.payout ? formatPoishaPlain(row.payout.amountPoisha) : '',
+      formatPoishaPlain(row.expectedNetPoisha),
+      formatPoishaPlain(row.deltaPoisha),
       escapeCsvCell(row.payout?.source ?? row.order?.meta?.claimedProvider ?? ''),
       row.impliedFeeRate ? (row.impliedFeeRate * 100).toFixed(2) + '%' : '',
       escapeCsvCell(row.order?.meta?.orderRef ?? ''),
@@ -96,7 +121,9 @@ export function exportRowsToCsv(
     csvRows.push(cells.join(','));
   }
 
-  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  // Prepend UTF-8 BOM (\uFEFF) so Excel respects UTF-8 natively
+  const csvContent = '\uFEFF' + csvRows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

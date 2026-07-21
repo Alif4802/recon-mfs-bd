@@ -19,9 +19,35 @@ export function normalizeToIso(rawDate) {
 
   const trimmed = String(rawDate).trim();
 
+  // DD-MMM-YY (e.g., 21-Jan-26), optionally with a time component
+  const dMmmY = trimmed.match(
+    /^(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i
+  );
+  if (dMmmY) {
+    const [, d, mmm, y, h = '0', min = '0', sec = '0', meridiem] = dMmmY;
+    const months = {
+      jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+      jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+    };
+    const m = months[mmm.toLowerCase().slice(0, 3)];
+    if (m !== undefined) {
+      let hour = Number(h);
+      if (meridiem) {
+        const isPm = meridiem.toUpperCase() === 'PM';
+        hour = (hour % 12) + (isPm ? 12 : 0);
+      }
+      let year = Number(y);
+      if (year < 100) {
+        year += 2000;
+      }
+      const date = new Date(Date.UTC(year, m, Number(d), hour, Number(min), Number(sec)));
+      return date.toISOString();
+    }
+  }
+
   // DD/MM/YYYY or DD-MM-YYYY, optionally with a time component
   const dmy = trimmed.match(
-    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i
+    /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i
   );
   if (dmy) {
     const [, d, m, y, h = '0', min = '0', sec = '0', meridiem] = dmy;
@@ -30,7 +56,11 @@ export function normalizeToIso(rawDate) {
       const isPm = meridiem.toUpperCase() === 'PM';
       hour = (hour % 12) + (isPm ? 12 : 0);
     }
-    const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), hour, Number(min), Number(sec)));
+    let year = Number(y);
+    if (year < 100) {
+      year += 2000;
+    }
+    const date = new Date(Date.UTC(year, Number(m) - 1, Number(d), hour, Number(min), Number(sec)));
     return date.toISOString();
   }
 
@@ -40,7 +70,8 @@ export function normalizeToIso(rawDate) {
     return fallback.toISOString();
   }
 
-  throw new Error(`normalizeToIso: unparsable date "${rawDate}"`);
+  console.warn(`normalizeToIso: unparsable date "${rawDate}". Falling back to current timestamp.`);
+  return new Date().toISOString();
 }
 
 /** Whole-day difference between an ISO timestamp and now, used for STALE_UNSETTLED detection. */

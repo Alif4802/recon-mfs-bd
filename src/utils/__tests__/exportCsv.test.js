@@ -57,7 +57,7 @@ describe('exportRowsToCsv', () => {
         txnId: 'TXN12345',
         source: 'internal',
         timestamp: '2026-07-20T12:00:00Z',
-        amountPoisha: 100000, // ৳1,000.00
+        amountPoisha: 100000, // 1000.00
         rawRowRef: 0,
         meta: { orderRef: 'ORD-101' },
       },
@@ -65,7 +65,7 @@ describe('exportRowsToCsv', () => {
         txnId: 'TXN12345',
         source: 'bkash',
         timestamp: '2026-07-20T12:05:00Z',
-        amountPoisha: 98150, // ৳981.50
+        amountPoisha: 98150, // 981.50
         rawRowRef: 0,
       },
       expectedNetPoisha: 98150,
@@ -80,7 +80,7 @@ describe('exportRowsToCsv', () => {
         txnId: 'TXN67890',
         source: 'internal',
         timestamp: '2026-07-20T13:00:00Z',
-        amountPoisha: 50000, // ৳500.00
+        amountPoisha: 50000, // 500.00
         rawRowRef: 1,
         meta: { orderRef: 'ORD-102' },
       },
@@ -101,13 +101,15 @@ describe('exportRowsToCsv', () => {
     
     const lines = blobContent.split('\n');
     expect(lines.length).toBe(3); // Header + 2 data rows
-    expect(lines[0]).toBe('TxnID,Flag,Order Amount (BDT),Payout Amount (BDT),Expected Net (BDT),Delta (BDT),Provider,Implied Fee Rate,Order Ref,Flagged At');
+    
+    // Header includes BOM prefix \uFEFF
+    expect(lines[0]).toBe('\uFEFFTxnID,Flag,Order Amount (BDT),Payout Amount (BDT),Expected Net (BDT),Delta (BDT),Provider,Implied Fee Rate,Order Ref,Flagged At');
     
     // Matched Row
     expect(lines[1]).toContain('TXN12345');
     expect(lines[1]).toContain('MATCHED');
-    expect(lines[1]).toContain('৳1,000.00');
-    expect(lines[1]).toContain('৳981.50');
+    expect(lines[1]).toContain('1000.00');
+    expect(lines[1]).toContain('981.50');
     expect(lines[1]).toContain('bkash');
     expect(lines[1]).toContain('1.85%');
     expect(lines[1]).toContain('ORD-101');
@@ -115,7 +117,7 @@ describe('exportRowsToCsv', () => {
     // Orphan Row
     expect(lines[2]).toContain('TXN67890');
     expect(lines[2]).toContain('ORPHAN_ORDER');
-    expect(lines[2]).toContain('৳500.00');
+    expect(lines[2]).toContain('500.00');
     expect(lines[2]).toContain('ORD-102');
   });
 

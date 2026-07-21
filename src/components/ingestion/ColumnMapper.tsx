@@ -59,12 +59,14 @@ export default function ColumnMapper({
   const [timestamp, setTimestamp] = useState<string>('');
   const [senderMobile, setSenderMobile] = useState<string>('');
 
+  const uniqueHeaders = Array.from(new Set(headers.map((h) => h.trim()).filter(Boolean)));
+
   // Auto-fill fuzzy matches on mount/headers change
   useEffect(() => {
-    setTrxId(getFuzzyMatch(headers, 'trxId') || headers[0] || '');
-    setAmount(getFuzzyMatch(headers, 'amount') || headers[1] || '');
-    setTimestamp(getFuzzyMatch(headers, 'timestamp') || headers[2] || '');
-    setSenderMobile(getFuzzyMatch(headers, 'senderMobile') || '');
+    setTrxId(getFuzzyMatch(uniqueHeaders, 'trxId'));
+    setAmount(getFuzzyMatch(uniqueHeaders, 'amount'));
+    setTimestamp(getFuzzyMatch(uniqueHeaders, 'timestamp'));
+    setSenderMobile(getFuzzyMatch(uniqueHeaders, 'senderMobile'));
   }, [headers]);
 
   // Validation
@@ -111,7 +113,7 @@ export default function ColumnMapper({
             className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
           >
             <option value="">-- Select Column --</option>
-            {headers.map((h) => (
+            {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
@@ -131,7 +133,7 @@ export default function ColumnMapper({
             className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
           >
             <option value="">-- Select Column --</option>
-            {headers.map((h) => (
+            {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
@@ -151,7 +153,7 @@ export default function ColumnMapper({
             className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
           >
             <option value="">-- Select Column --</option>
-            {headers.map((h) => (
+            {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
@@ -171,7 +173,7 @@ export default function ColumnMapper({
             className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
           >
             <option value="">-- None (Skip) --</option>
-            {headers.map((h) => (
+            {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
