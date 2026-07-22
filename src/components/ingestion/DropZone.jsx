@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { UploadCloud, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Upload, Check, AlertCircle, FileText } from 'lucide-react';
 import { useAppStore } from '../../stores';
 import { hashFile } from '../../utils/fileHash';
 import { detectProvider } from '../../parsers/detectProvider';
@@ -19,16 +19,16 @@ const PARSERS = {
 };
 
 const LABELS = {
-  bkash: 'bKash statement',
-  nagad: 'Nagad statement',
-  rocket: 'Rocket statement',
-  internal: 'Internal order log',
+  bkash: 'bKash Statement',
+  nagad: 'Nagad Statement',
+  rocket: 'Rocket Statement',
+  internal: 'Internal Order Log',
 };
 
 /** Checks if a file requires manual column mapping by inspecting header row */
 function isMappingRequired(headerRow, provider) {
   const normalized = headerRow.map((h) => h.trim().toLowerCase());
-  
+
   if (provider === 'bkash') {
     const hasDateTime = normalized.includes('date & time');
     const hasDetails = normalized.includes('transaction details');
@@ -36,7 +36,7 @@ function isMappingRequired(headerRow, provider) {
       return false;
     }
   }
-  
+
   const rules = {
     trxId: {
       bkash: ['transaction id', 'trxid', 'trx id'],
@@ -74,16 +74,15 @@ function isMappingRequired(headerRow, provider) {
 /**
  * DropZone
  * -------------------------------------------------------------------------
- * One lane of the Ingestion Panel, fixed to a single expected provider.
- * Flow: hash-check (dedup) -> parse (CSV or XLSX or PDF) -> header-sniff validate
- * against the expected provider -> adapter -> normalized Transaction[] ->
- * pushed into `transactionSlice`.
+ * Clean, industrial file drop surface. Strips unnecessary visual decoration
+ * in favor of explicit format tags (CSV, XLSX, PDF), sharp drag states, and
+ * precise row load status indicators.
  *
  * @param {{ provider: 'bkash'|'nagad'|'rocket'|'internal' }} props
  */
 export default function DropZone({ provider }) {
   const [isDragging, setIsDragging] = useState(false);
-  const [lastResult, setLastResult] = useState(null); // { status: 'ok'|'error', message, rowCount }
+  const [lastResult, setLastResult] = useState(null); // { status: 'ok'|'error', message, rowCount, fileName }
   const [pendingFile, setPendingFile] = useState(null); // { file, fileId, hash, headers, rawRows }
   const [pendingPdfFile, setPendingPdfFile] = useState(null); // { file, fileId, hash }
   const [pdfPasswordError, setPdfPasswordError] = useState(null); // { needsPassword, isInvalidPassword }
@@ -95,7 +94,7 @@ export default function DropZone({ provider }) {
   const existingOrders = useAppStore((s) => s.transactions.orders);
 
   const processRowsWithMapping = useCallback(
-    (rawRows, mapping, fileId, hash) => {
+    (rawRows, mapping, fileId, hash, fileName) => {
       const parsedRows = PARSERS[provider](rawRows, mapping);
 
       if (provider === 'internal') {
@@ -106,7 +105,7 @@ export default function DropZone({ provider }) {
 
       registerFileHash(hash);
       completeFileParse(fileId, { rowCount: parsedRows.length });
-      setLastResult({ status: 'ok', rowCount: parsedRows.length });
+      setLastResult({ status: 'ok', rowCount: parsedRows.length, fileName });
     },
     [provider, existingOrders, setOrders, appendPayouts, registerFileHash, completeFileParse]
   );
@@ -120,7 +119,7 @@ export default function DropZone({ provider }) {
       const hash = await hashFile(file);
 
       if (isDuplicateFile(hash)) {
-        setLastResult({ status: 'error', message: 'This exact file was already ingested.' });
+        setLastResult({ status: 'error', message: 'This exact statement was already loaded.' });
         return;
       }
 
@@ -135,7 +134,7 @@ export default function DropZone({ provider }) {
         if (detected && detected !== provider) {
           pushWarning({
             id: `${fileId}-mismatch`,
-            message: `This looks like a ${LABELS[detected]}, not a ${LABELS[provider]}. Continuing anyway — double-check the result.`,
+            message: `File header matches ${LABELS[detected]}, not ${LABELS[provider]}. Continuing ingestion.`,
           });
         }
 
@@ -147,7 +146,7 @@ export default function DropZone({ provider }) {
         }
 
         // Proceed directly if columns are auto-detected or mapping is already stored
-        processRowsWithMapping(rawRows, columnMapping, fileId, hash);
+        processRowsWithMapping(rawRows, columnMapping, fileId, hash, file.name);
       } catch (err) {
         if (err.needsPassword) {
           setPendingPdfFile({ file, fileId, hash });
@@ -182,7 +181,7 @@ export default function DropZone({ provider }) {
           return;
         }
 
-        processRowsWithMapping(rawRows, columnMapping, fileId, hash);
+        processRowsWithMapping(rawRows, columnMapping, fileId, hash, file.name);
         setPendingPdfFile(null);
         setPdfPasswordError(null);
       } catch (err) {
@@ -211,11 +210,11 @@ export default function DropZone({ provider }) {
   const handleConfirmMapping = useCallback(
     (mapping) => {
       if (!pendingFile) return;
-      const { fileId, hash, rawRows } = pendingFile;
+      const { file, fileId, hash, rawRows } = pendingFile;
 
       setColumnMapping(provider, mapping);
       try {
-        processRowsWithMapping(rawRows, mapping, fileId, hash);
+        processRowsWithMapping(rawRows, mapping, fileId, hash, file.name);
       } catch (err) {
         failFileParse(fileId, err.message);
         setLastResult({ status: 'error', message: err.message });
@@ -257,8 +256,11 @@ export default function DropZone({ provider }) {
         setIsDragging(false);
         handleFiles(e.dataTransfer.files);
       }}
-      className={`rounded-ledger border-2 border-dashed p-4 text-center transition-colors
-        ${isDragging ? 'border-taka bg-taka-light' : 'border-paper-line bg-paper-raised'}`}
+      className={`relative rounded-ledger border border-dashed px-3.5 py-4 text-center transition-all ${
+        isDragging
+          ? 'border-taka bg-taka-light/60 scale-[1.01]'
+          : 'border-paper-line bg-paper-raised hover:border-ink-faint hover:bg-paper/40'
+      }`}
     >
       <label className="flex cursor-pointer flex-col items-center gap-1.5">
         <input
@@ -267,21 +269,35 @@ export default function DropZone({ provider }) {
           className="hidden"
           onChange={(e) => handleFiles(e.target.files)}
         />
-        <UploadCloud className="h-6 w-6 text-ink-faint" />
-        <span className="text-sm font-medium text-ink">{LABELS[provider]}</span>
-        <span className="text-xs text-ink-faint">Drop CSV/XLSX/PDF or click to browse</span>
+        
+        <div className="flex items-center gap-1.5 text-ink-soft">
+          <Upload className="h-4 w-4 text-ink-faint" />
+          <span className="text-xs font-semibold text-ink">{LABELS[provider]}</span>
+        </div>
+
+        <div className="flex items-center gap-1 text-[10px] text-ink-faint">
+          <span className="font-mono bg-paper border border-paper-line px-1 rounded">CSV</span>
+          <span className="font-mono bg-paper border border-paper-line px-1 rounded">XLSX</span>
+          <span className="font-mono bg-paper border border-paper-line px-1 rounded">PDF</span>
+        </div>
       </label>
 
+      {/* Result feedback indicator */}
       {lastResult?.status === 'ok' && (
-        <div className="mt-2 flex items-center justify-center gap-1 text-xs text-taka">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          {lastResult.rowCount} rows loaded
+        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-taka/30 bg-taka-light/40 px-2 py-0.5 text-[11px] font-medium text-taka-dark">
+          <Check className="h-3 w-3 text-taka" />
+          <span>
+            <strong className="font-mono">{lastResult.rowCount.toLocaleString()}</strong> rows loaded
+          </span>
         </div>
       )}
+
       {lastResult?.status === 'error' && (
-        <div className="mt-2 flex items-center justify-center gap-1 text-xs text-stamp-red">
-          <AlertTriangle className="h-3.5 w-3.5" />
-          {lastResult.message}
+        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-stamp-red/30 bg-stamp-redLight/40 px-2 py-0.5 text-[11px] font-medium text-stamp-red">
+          <AlertCircle className="h-3 w-3 shrink-0" />
+          <span className="truncate max-w-[180px]" title={lastResult.message}>
+            {lastResult.message}
+          </span>
         </div>
       )}
 

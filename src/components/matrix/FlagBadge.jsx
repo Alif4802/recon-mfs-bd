@@ -1,28 +1,76 @@
+import { memo } from 'react';
+
 /**
  * FlagBadge
  * -------------------------------------------------------------------------
- * Renders an anomaly flag as an ink-stamp mark rather than a generic rounded
- * status pill — a small, deliberate nod to the paper ledgers and rubber
- * stamps this tool is replacing. Style lives in the shared `.stamp` utility
- * (src/index.css); this component only resolves flag -> label/color.
+ * Minimalist, high-contrast semantic indicator.
+ * Strips away heavy visual clutter in favor of crisp status dots,
+ * sharp borders, and legible typography.
  */
 const FLAG_META = {
-  MATCHED: { label: 'Matched', classes: 'border-taka text-taka bg-taka-light' },
-  AMOUNT_MISMATCH: { label: 'Mismatch', classes: 'border-stamp-red text-stamp-red bg-stamp-redLight' },
-  DUPLICATE_TXNID: { label: 'Duplicate', classes: 'border-stamp-red text-stamp-red bg-stamp-redLight' },
-  MALFORMED_TXNID: { label: 'Forged?', classes: 'border-stamp-red text-stamp-red bg-stamp-redLight' },
-  PARTIAL_SETTLEMENT: { label: 'Partial', classes: 'border-stamp-amber text-stamp-amber bg-stamp-amberLight' },
-  FEE_DRIFT: { label: 'Fee drift', classes: 'border-stamp-amber text-stamp-amber bg-stamp-amberLight' },
-  ORPHAN_PAYOUT: { label: 'Unclaimed', classes: 'border-stamp-slate text-stamp-slate bg-stamp-slateLight border-dashed' },
-  ORPHAN_ORDER: { label: 'Unsettled', classes: 'border-stamp-slate text-stamp-slate bg-stamp-slateLight border-dashed' },
-  STALE_UNSETTLED: { label: 'Stale', classes: 'border-stamp-red text-stamp-red bg-stamp-redLight animate-pulse' },
+  MATCHED: {
+    label: 'Matched',
+    classes: 'text-taka border-taka/30 bg-taka-light/30',
+    dot: 'bg-taka',
+  },
+  AMOUNT_MISMATCH: {
+    label: 'Amount Mismatch',
+    classes: 'text-stamp-red border-stamp-red/30 bg-stamp-redLight/40',
+    dot: 'bg-stamp-red',
+  },
+  DUPLICATE_TXNID: {
+    label: 'Duplicate Txn',
+    classes: 'text-stamp-red border-stamp-red/30 bg-stamp-redLight/40',
+    dot: 'bg-stamp-red',
+  },
+  MALFORMED_TXNID: {
+    label: 'Invalid TrxID',
+    classes: 'text-stamp-red border-stamp-red/30 bg-stamp-redLight/40',
+    dot: 'bg-stamp-red',
+  },
+  PARTIAL_SETTLEMENT: {
+    label: 'Partial Payment',
+    classes: 'text-stamp-amber border-stamp-amber/30 bg-stamp-amberLight/40',
+    dot: 'bg-stamp-amber',
+  },
+  FEE_DRIFT: {
+    label: 'Fee Drift',
+    classes: 'text-stamp-amber border-stamp-amber/30 bg-stamp-amberLight/40',
+    dot: 'bg-stamp-amber',
+  },
+  ORPHAN_PAYOUT: {
+    label: 'Unclaimed Payout',
+    classes: 'text-ink-soft border-paper-line bg-paper',
+    dot: 'bg-ink-faint',
+  },
+  ORPHAN_ORDER: {
+    label: 'Unsettled Order',
+    classes: 'text-ink-soft border-paper-line bg-paper',
+    dot: 'bg-ink-faint',
+  },
+  STALE_UNSETTLED: {
+    label: 'Stale Order',
+    classes: 'text-stamp-red border-stamp-red/30 bg-stamp-redLight/40',
+    dot: 'bg-stamp-red animate-pulse',
+  },
 };
 
-export default function FlagBadge({ flag }) {
-  const meta = FLAG_META[flag] ?? { label: flag, classes: 'border-ink-faint text-ink-faint' };
+function FlagBadge({ flag }) {
+  const meta = FLAG_META[flag] ?? {
+    label: flag,
+    classes: 'text-ink-soft border-paper-line bg-paper',
+    dot: 'bg-ink-faint',
+  };
+
   return (
-    <span className={`stamp border ${meta.classes}`} title={flag}>
-      {meta.label}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium tracking-tight ${meta.classes}`}
+      title={flag}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot} shrink-0`} />
+      <span>{meta.label}</span>
     </span>
   );
 }
+
+export default memo(FlagBadge);

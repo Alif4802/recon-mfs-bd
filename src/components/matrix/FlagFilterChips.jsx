@@ -1,45 +1,63 @@
 import { useAppStore } from '../../stores';
 import { useShallow } from 'zustand/react/shallow';
 
-const ALL_FLAGS = [
-  'MATCHED',
-  'AMOUNT_MISMATCH',
-  'PARTIAL_SETTLEMENT',
-  'FEE_DRIFT',
-  'ORPHAN_PAYOUT',
-  'ORPHAN_ORDER',
-  'MALFORMED_TXNID',
-  'DUPLICATE_TXNID',
-  'STALE_UNSETTLED',
-];
+const FLAG_LABELS = {
+  MATCHED: 'Matched',
+  AMOUNT_MISMATCH: 'Mismatch',
+  PARTIAL_SETTLEMENT: 'Partial',
+  FEE_DRIFT: 'Fee Drift',
+  ORPHAN_PAYOUT: 'Unclaimed Payout',
+  ORPHAN_ORDER: 'Unsettled Order',
+  MALFORMED_TXNID: 'Invalid TrxID',
+  DUPLICATE_TXNID: 'Duplicate',
+  STALE_UNSETTLED: 'Stale',
+};
+
+const ALL_FLAGS = Object.keys(FLAG_LABELS);
 
 /**
  * FlagFilterChips
  * -------------------------------------------------------------------------
- * Toggleable filter chips over the anomaly taxonomy. Reads/writes only
- * `uiSlice` — toggling a chip never touches the reconciled dataset itself,
- * it only changes which already-computed rows the grid displays.
+ * Toggleable filter chips for quick multi-flag filtering.
+ * Clean, low-profile buttons with subtle active indicator state.
  */
 export default function FlagFilterChips() {
-  const { activeFlagFilters, toggleFlagFilter } = useAppStore(
+  const { activeFlagFilters, toggleFlagFilter, resetFlagFilters } = useAppStore(
     useShallow((s) => ({
       activeFlagFilters: s.ui.activeFlagFilters,
       toggleFlagFilter: s.uiActions.toggleFlagFilter,
+      resetFlagFilters: s.uiActions.resetFlagFilters,
     }))
   );
 
+  const hasActiveFilters = activeFlagFilters.length > 0;
+
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button
+        onClick={resetFlagFilters}
+        className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+          !hasActiveFilters
+            ? 'border-ink bg-ink text-paper font-semibold'
+            : 'border-paper-line bg-paper text-ink-soft hover:bg-paper-line hover:text-ink'
+        }`}
+      >
+        All Flags
+      </button>
+
       {ALL_FLAGS.map((flag) => {
         const active = activeFlagFilters.includes(flag);
         return (
           <button
             key={flag}
             onClick={() => toggleFlagFilter(flag)}
-            className={`rounded-ledger border px-2.5 py-1 font-mono text-[11px] uppercase tracking-stamp transition-colors
-              ${active ? 'border-taka bg-taka text-white' : 'border-paper-line text-ink-soft hover:border-taka hover:text-taka'}`}
+            className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+              active
+                ? 'border-taka bg-taka text-paper font-semibold'
+                : 'border-paper-line bg-paper-raised text-ink-soft hover:border-paper-line hover:bg-paper hover:text-ink'
+            }`}
           >
-            {flag.replaceAll('_', ' ').toLowerCase()}
+            {FLAG_LABELS[flag]}
           </button>
         );
       })}

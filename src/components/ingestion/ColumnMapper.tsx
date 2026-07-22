@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, ArrowRight, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, X, Sparkles, Check } from 'lucide-react';
 
 interface ColumnMapperProps {
   headers: string[];
@@ -59,14 +59,33 @@ export default function ColumnMapper({
   const [timestamp, setTimestamp] = useState<string>('');
   const [senderMobile, setSenderMobile] = useState<string>('');
 
+  const [autoMatched, setAutoMatched] = useState<{
+    trxId?: boolean;
+    amount?: boolean;
+    timestamp?: boolean;
+    senderMobile?: boolean;
+  }>({});
+
   const uniqueHeaders = Array.from(new Set(headers.map((h) => h.trim()).filter(Boolean)));
 
   // Auto-fill fuzzy matches on mount/headers change
   useEffect(() => {
-    setTrxId(getFuzzyMatch(uniqueHeaders, 'trxId'));
-    setAmount(getFuzzyMatch(uniqueHeaders, 'amount'));
-    setTimestamp(getFuzzyMatch(uniqueHeaders, 'timestamp'));
-    setSenderMobile(getFuzzyMatch(uniqueHeaders, 'senderMobile'));
+    const matchTrx = getFuzzyMatch(uniqueHeaders, 'trxId');
+    const matchAmt = getFuzzyMatch(uniqueHeaders, 'amount');
+    const matchTime = getFuzzyMatch(uniqueHeaders, 'timestamp');
+    const matchMob = getFuzzyMatch(uniqueHeaders, 'senderMobile');
+
+    setTrxId(matchTrx);
+    setAmount(matchAmt);
+    setTimestamp(matchTime);
+    setSenderMobile(matchMob);
+
+    setAutoMatched({
+      trxId: !!matchTrx,
+      amount: !!matchAmt,
+      timestamp: !!matchTime,
+      senderMobile: !!matchMob,
+    });
   }, [headers]);
 
   // Cancel on Escape key press
@@ -81,12 +100,8 @@ export default function ColumnMapper({
   }, [onCancel]);
 
   // Validation
-  const hasDuplicates = (() => {
-    const selections = [trxId, amount, timestamp].filter(Boolean);
-    if (senderMobile) selections.push(senderMobile);
-    return new Set(selections).size !== selections.length;
-  })();
-
+  const selections = [trxId, amount, timestamp, senderMobile].filter(Boolean);
+  const hasDuplicates = new Set(selections).size !== selections.length;
   const isValid = trxId !== '' && amount !== '' && timestamp !== '' && !hasDuplicates;
 
   const handleSubmit = (e: React.FormEvent): void => {
@@ -101,39 +116,52 @@ export default function ColumnMapper({
   };
 
   return (
-    <div className="relative rounded-ledger border-2 border-paper-line bg-paper p-5 shadow-sm text-left">
+    <div className="relative rounded-ledger border border-taka/30 bg-paper-raised p-4 shadow-md text-left transition-all">
       <button
         type="button"
         onClick={onCancel}
         aria-label="Cancel mapping"
         title="Cancel Mapping (Esc)"
-        className="absolute right-4 top-4 p-1 text-ink-faint hover:text-ink rounded-ledger hover:bg-paper-line transition-colors"
+        className="absolute right-3.5 top-3.5 p-1 text-ink-faint hover:text-ink rounded hover:bg-paper-line transition-colors"
       >
         <X className="h-4 w-4" />
       </button>
 
-      <div className="mb-4 pr-6">
-        <h3 className="text-md font-semibold text-ink">
-          Map Columns for {PROVIDER_LABELS[provider] || provider}
-        </h3>
-        <p className="text-xs text-ink-faint truncate" title={fileName}>
+      <div className="mb-3.5 pr-8 border-b border-paper-line pb-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-taka inline-block" />
+          <h3 className="text-xs font-bold uppercase tracking-stamp text-ink">
+            Column Mapping required — {PROVIDER_LABELS[provider] || provider}
+          </h3>
+        </div>
+        <p className="text-[11px] font-mono text-ink-faint truncate mt-0.5" title={fileName}>
           File: {fileName}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         {/* Transaction ID */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-ink flex items-center justify-between">
-            <span>Transaction ID / Ref Column</span>
-            <span className="text-[10px] text-stamp-red font-normal">* Required</span>
+          <label className="text-[11px] font-semibold text-ink flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <span>TrxID / Reference</span>
+              {autoMatched.trxId && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-taka-light/60 px-1 py-0.2 text-[9px] font-bold text-taka-dark border border-taka/20">
+                  <Sparkles className="h-2.5 w-2.5" /> Auto-detected
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] text-stamp-red font-semibold">* Required</span>
           </label>
           <select
             value={trxId}
-            onChange={(e) => setTrxId(e.target.value)}
-            className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
+            onChange={(e) => {
+              setTrxId(e.target.value);
+              setAutoMatched((prev) => ({ ...prev, trxId: false }));
+            }}
+            className="w-full rounded border border-paper-line bg-paper px-2.5 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
           >
-            <option value="">-- Select Column --</option>
+            <option value="">-- Select TrxID Column --</option>
             {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
@@ -144,16 +172,26 @@ export default function ColumnMapper({
 
         {/* Amount */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-ink flex items-center justify-between">
-            <span>Transaction Amount Column</span>
-            <span className="text-[10px] text-stamp-red font-normal">* Required</span>
+          <label className="text-[11px] font-semibold text-ink flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <span>Amount (BDT / Poisha)</span>
+              {autoMatched.amount && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-taka-light/60 px-1 py-0.2 text-[9px] font-bold text-taka-dark border border-taka/20">
+                  <Sparkles className="h-2.5 w-2.5" /> Auto-detected
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] text-stamp-red font-semibold">* Required</span>
           </label>
           <select
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setAutoMatched((prev) => ({ ...prev, amount: false }));
+            }}
+            className="w-full rounded border border-paper-line bg-paper px-2.5 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
           >
-            <option value="">-- Select Column --</option>
+            <option value="">-- Select Amount Column --</option>
             {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
@@ -164,16 +202,26 @@ export default function ColumnMapper({
 
         {/* Date/Time */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-ink flex items-center justify-between">
-            <span>Transaction Date Column</span>
-            <span className="text-[10px] text-stamp-red font-normal">* Required</span>
+          <label className="text-[11px] font-semibold text-ink flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <span>Transaction Date</span>
+              {autoMatched.timestamp && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-taka-light/60 px-1 py-0.2 text-[9px] font-bold text-taka-dark border border-taka/20">
+                  <Sparkles className="h-2.5 w-2.5" /> Auto-detected
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] text-stamp-red font-semibold">* Required</span>
           </label>
           <select
             value={timestamp}
-            onChange={(e) => setTimestamp(e.target.value)}
-            className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
+            onChange={(e) => {
+              setTimestamp(e.target.value);
+              setAutoMatched((prev) => ({ ...prev, timestamp: false }));
+            }}
+            className="w-full rounded border border-paper-line bg-paper px-2.5 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
           >
-            <option value="">-- Select Column --</option>
+            <option value="">-- Select Date Column --</option>
             {uniqueHeaders.map((h) => (
               <option key={h} value={h}>
                 {h}
@@ -182,16 +230,26 @@ export default function ColumnMapper({
           </select>
         </div>
 
-        {/* Sender Mobile / Customer Phone */}
+        {/* Customer Phone / Sender Mobile */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-ink flex items-center justify-between">
-            <span>Customer Phone / Mobile Column</span>
+          <label className="text-[11px] font-semibold text-ink flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <span>Customer Mobile</span>
+              {autoMatched.senderMobile && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-taka-light/60 px-1 py-0.2 text-[9px] font-bold text-taka-dark border border-taka/20">
+                  <Sparkles className="h-2.5 w-2.5" /> Auto-detected
+                </span>
+              )}
+            </span>
             <span className="text-[10px] text-ink-faint font-normal">Optional</span>
           </label>
           <select
             value={senderMobile}
-            onChange={(e) => setSenderMobile(e.target.value)}
-            className="w-full rounded-ledger border border-paper-line bg-paper-raised px-2.5 py-1.5 text-xs text-ink font-medium focus:border-taka focus:outline-none"
+            onChange={(e) => {
+              setSenderMobile(e.target.value);
+              setAutoMatched((prev) => ({ ...prev, senderMobile: false }));
+            }}
+            className="w-full rounded border border-paper-line bg-paper px-2.5 py-1.5 text-xs text-ink font-mono focus:border-taka focus:outline-none"
           >
             <option value="">-- None (Skip) --</option>
             {uniqueHeaders.map((h) => (
@@ -202,30 +260,30 @@ export default function ColumnMapper({
           </select>
         </div>
 
-        {/* Warnings */}
+        {/* Duplicate Selection Warning */}
         {hasDuplicates && (
-          <div className="flex items-start gap-1.5 rounded-ledger bg-stamp-red-light p-2 text-[11px] text-stamp-red">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>Warning: Multiple mappings are using the same column name. Each mapping must be unique.</span>
+          <div className="flex items-center gap-1.5 rounded border border-stamp-red/30 bg-stamp-redLight/40 p-2 text-[11px] text-stamp-red font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>Duplicate column assignment detected. Each field must use a unique column.</span>
           </div>
         )}
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-2 mt-2">
+        <div className="flex items-center justify-end gap-2 mt-1.5 pt-2 border-t border-paper-line">
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-ledger border border-paper-line px-3 py-1.5 text-xs font-medium text-ink-faint transition-colors hover:bg-paper-raised"
+            className="rounded border border-paper-line px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-paper transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!isValid}
-            className="flex items-center gap-1 rounded-ledger bg-taka px-3.5 py-1.5 text-xs font-semibold text-paper transition-colors hover:bg-opacity-95 disabled:bg-paper-line disabled:text-ink-faint disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 rounded bg-taka px-4 py-1.5 text-xs font-semibold text-paper hover:bg-taka-dark transition-colors disabled:bg-paper-line disabled:text-ink-faint disabled:cursor-not-allowed shadow-sm"
           >
-            <span>Process File</span>
-            <ArrowRight className="h-3 w-3" />
+            <Check className="h-3.5 w-3.5" />
+            <span>Confirm & Process</span>
           </button>
         </div>
       </form>

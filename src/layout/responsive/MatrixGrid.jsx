@@ -2,15 +2,13 @@ import { useRef } from 'react';
 import { useVirtualizedRows } from '../../hooks/useVirtualizedRows';
 import MatrixRow from '../../components/matrix/MatrixRow';
 
-const ROW_HEIGHT_PX = 56;
+const ROW_HEIGHT_PX = 44;
 
 /**
  * MatrixGrid (desktop/tablet)
  * -------------------------------------------------------------------------
- * Virtualized side-by-side reconciliation view. Only the rows in the
- * viewport (~15-25 at a time) are ever mounted, regardless of whether
- * `rows` has 50 or 5,000 entries — this is the component where the
- * performance architecture in the blueprint actually gets applied.
+ * High-density virtualized data grid for financial scanning.
+ * Strict column alignment, monochrome header rules, and zero visual fluff.
  *
  * @param {{ rows: import('../../engine/types').ReconciledRow[] }} props
  */
@@ -23,16 +21,16 @@ export default function MatrixGrid({ rows }) {
   });
 
   return (
-    <div className="rounded-ledger border border-paper-line bg-paper-raised">
-      <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-4 border-b border-paper-line px-4 py-2 text-xs
-        uppercase tracking-stamp text-ink-faint">
-        <span>Order (expected)</span>
-        <span>Payout (received)</span>
-        <span className="text-right">Delta</span>
-        <span>Flag</span>
+    <div className="rounded-ledger border border-paper-line bg-paper-raised overflow-hidden shadow-sm">
+      {/* Header bar with monochrome typography */}
+      <div className="grid grid-cols-[1.2fr_1.2fr_120px_140px] items-center gap-3 border-b border-paper-line bg-paper px-3 py-2 text-[11px] font-bold uppercase tracking-stamp text-ink-faint">
+        <span>Internal Order Log (Expected)</span>
+        <span>MFS Payout Statement (Received)</span>
+        <span className="text-right">Net Delta</span>
+        <span className="text-right">Audit Status</span>
       </div>
 
-      <div ref={scrollContainerRef} className="h-[560px] overflow-y-auto">
+      <div ref={scrollContainerRef} className="h-[540px] overflow-y-auto">
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((virtualRow) => (
             <div
